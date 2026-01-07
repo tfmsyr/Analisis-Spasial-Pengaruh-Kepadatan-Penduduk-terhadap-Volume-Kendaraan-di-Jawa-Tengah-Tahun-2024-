@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta
+      name="viewport"
+      content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+
+    <link rel="stylesheet" href="./resources/ol.css" />
+    <link rel="stylesheet" href="./resources/ol3-layerswitcher.css" />
+    <link rel="stylesheet" href="./resources/qgis2web.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    />
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #f2f2f7;
+        color: #1c1c1e;
+        line-height: 1.6;
+      }
+
+      /* NAVBAR */
+      .navbar {
+        height: 60px;
+        background-color: #007aff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 25px;
+        box-shadow: 0 4px 20px rgba(0, 122, 255, 0.2);
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+      }
+      .navbar .logo {
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 18px;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .navbar-logo-img {
+        height: 35px;
+        width: auto;
+        border-radius: 4px;
+      }
+      .navbar ul {
+        list-style: none;
+        display: flex;
+        margin: 0;
+        padding: 0;
+        gap: 25px;
+      }
+      .navbar ul li a {
+        color: #ffffff;
+        text-decoration: none;
+        font-size: 15px;
+        font-weight: 500;
+        opacity: 0.8;
+        transition: all 0.3s;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 8px;
+      }
+      .navbar ul li a:hover,
+      .navbar ul li a.active {
+        opacity: 1;
+        background-color: rgba(255, 255, 255, 0.2);
+        font-weight: 600;
+      }
+
+      /* PETA UTAMA */
+      #map {
+        width: 100%;
+        height: calc(100vh - 60px);
+        background-color: #e5e5f7;
+        position: relative;
+      }
+
+      /* PANEL KIRI (CONTROL PANEL) */
+      .dashboard-panel {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        width: 280px;
+        background-color: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        padding: 20px;
+        z-index: 900;
+        border: 1px solid rgba(255, 255, 255, 0.5);
+      }
+      .panel-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1c1c1e;
+        margin-bottom: 5px;
+      }
+      .panel-subtitle {
+        font-size: 12px;
+        color: #8e8e93;
+        margin-bottom: 15px;
+        font-weight: 500;
+      }
+      .filter-select {
+        width: 100%;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid #d1d1d6;
+        background-color: #f2f2f7;
+        font-size: 13px;
+        font-weight: 600;
+        color: #007aff;
+        outline: none;
+        margin-bottom: 15px;
+        cursor: pointer;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+        margin-bottom: 15px;
+      }
+      .stat-card {
+        background: #f2f2f7;
+        padding: 15px;
+        border-radius: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .stat-info {
+        text-align: left;
+      }
+      .stat-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1c1c1e;
+        display: block;
+      }
+      .stat-label {
+        font-size: 11px;
+        color: #8e8e93;
+        text-transform: uppercase;
+        margin-top: 2px;
+        display: block;
+      }
+
+      .btn-reset {
+        display: block;
+        padding: 10px;
+        margin-top: 10px;
+        background-color: #e5e5ea;
+        color: #007aff;
+        text-align: center;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+      .btn-reset:hover {
+        background-color: #d1d1d6;
+      }
+
+      /* PANEL KANAN (LEGENDA + CHART) */
+      .legend-panel {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 320px;
+        background-color: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        padding: 20px;
+        z-index: 900;
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        max-height: calc(100% - 40px);
+        overflow-y: auto;
+        transition: all 0.3s ease;
+      }
+
+      .legend-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #1c1c1e;
+        margin-bottom: 8px;
+      }
+      .legend-desc {
+        font-size: 13px;
+        color: #636366;
+        line-height: 1.5;
+        margin-bottom: 20px;
+        border-bottom: 1px solid #e5e5ea;
+        padding-bottom: 15px;
+      }
+      .legend-subtitle {
+        font-size: 14px;
+        font-weight: 600;
+        color: #1c1c1e;
+        margin-bottom: 12px;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .legend-color {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        margin-right: 12px;
+        flex-shrink: 0;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        transition: background-color 0.5s ease;
+      }
+      .legend-label {
+        font-size: 13px;
+        color: #3a3a3c;
+        font-weight: 500;
+      }
+
+      /* CHART BOX */
+      .chart-container {
+        margin-top: 25px;
+        padding-top: 20px;
+        border-top: 1px solid #e5e5ea;
+      }
+      .chart-box {
+        position: relative;
+        height: 200px;
+        width: 100%;
+      }
+
+      /* POPUP STYLE */
+      .ol-popup {
+        position: absolute;
+        background-color: white;
+        padding: 0;
+        border-radius: 16px;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        bottom: 12px;
+        left: -50px;
+        min-width: 300px;
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        display: none;
+        overflow: hidden;
+      }
+      .ol-popup-header {
+        background: #007aff;
+        color: white;
+        padding: 12px 15px;
+        font-weight: bold;
+        font-size: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .ol-popup-content {
+        padding: 0;
+        max-height: 300px;
+        overflow-y: auto;
+      }
+      .popup-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .popup-table td {
+        padding: 8px 15px;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 13px;
+      }
+      .popup-table tr:last-child td {
+        border-bottom: none;
+      }
+      .label {
+        color: #8e8e93;
+        font-weight: 500;
+        width: 45%;
+      }
+      .value {
+        text-align: right;
+        color: #1c1c1e;
+        font-weight: 600;
+      }
+
+      /* FIX: Tombol Close Agar Tidak Dobel */
+      .ol-popup-closer {
+        text-decoration: none;
+        color: white;
+        font-size: 16px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+      }
+      .ol-popup-closer:hover {
+        color: #e0e0e0;
+        background-color: rgba(255, 255, 255, 0.2);
+        border-radius: 50%;
+      }
+
+      /* Penting: Mematikan 'X' bawaan dari CSS Library */
+      .ol-popup-closer:after {
+        content: none !important;
+      }
+    </style>
+
+    <title>Web GIS Dashboard</title>
+  </head>
+  <body>
+    <nav class="navbar">
+      <a href="index.html" class="logo">
+        <img src="images/logo.png" alt="Logo" class="navbar-logo-img" />
+        SIG Pengaruh Kepadatan Penduduk terhadap Volume Kendaraan
+      </a>
+      <ul>
+        <li>
+          <a href="tentang.html"
+            ><i class="fa-solid fa-circle-info"></i> Tentang</a
+          >
+        </li>
+        <li>
+          <a href="index.html" class="active"
+            ><i class="fa-solid fa-map"></i> Peta</a
+          >
+        </li>
+        <li>
+          <a href="data.html"><i class="fa-solid fa-table"></i> Data</a>
+        </li>
+      </ul>
+    </nav>
+
+    <div style="position: relative; width: 100%; height: calc(100vh - 60px)">
+      <div class="dashboard-panel">
+        <div class="panel-title" id="d-title">JAWA TENGAH</div>
+        <div class="panel-subtitle" id="d-subtitle">
+          Ringkasan Data Provinsi
+        </div>
+
+        <select
+          id="dataFilter"
+          class="filter-select"
+          onchange="changeMapMode(this.value)"
+        >
+          <option value="kendaraan">Peta Kendaraan</option>
+          <option value="penduduk">Peta Kepadatan Penduduk</option>
+        </select>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Total Kendaraan</span>
+              <span class="stat-value" id="stat-1">0</span>
+            </div>
+            <i
+              class="fa-solid fa-car"
+              style="color: #007aff; font-size: 20px"
+            ></i>
+          </div>
+          <div class="stat-card">
+            <div class="stat-info">
+              <span class="stat-label">Jumlah Penduduk</span>
+              <span class="stat-value" id="stat-2">0</span>
+            </div>
+            <i
+              class="fa-solid fa-users"
+              style="color: #34c759; font-size: 20px"
+            ></i>
+          </div>
+        </div>
+
+        <div class="btn-reset" onclick="resetView()">Reset Tampilan</div>
+      </div>
+
+      <div class="legend-panel">
+        <div class="legend-title" id="legend-title">Sebaran Kendaraan</div>
+        <div class="legend-desc" id="legend-desc">
+          Menampilkan total volume kendaraan (Mobil, Bus, Truk, Motor) per
+          Kabupaten.
+        </div>
+
+        <div class="legend-subtitle">Kategori</div>
+        <div class="legend-item">
+          <div
+            class="legend-color"
+            id="leg-color-1"
+            style="background-color: #89cff0"
+          ></div>
+          <div class="legend-label" id="leg-label-1">Rendah (< 200rb Unit)</div>
+        </div>
+        <div class="legend-item">
+          <div
+            class="legend-color"
+            id="leg-color-2"
+            style="background-color: #007aff"
+          ></div>
+          <div class="legend-label" id="leg-label-2">
+            Sedang (200rb - 500rb)
+          </div>
+        </div>
+        <div class="legend-item">
+          <div
+            class="legend-color"
+            id="leg-color-3"
+            style="background-color: #00008b"
+          ></div>
+          <div class="legend-label" id="leg-label-3">Tinggi (> 500rb Unit)</div>
+        </div>
+
+        <div class="chart-container">
+          <div class="legend-subtitle">Statistik Wilayah</div>
+          <div class="chart-box">
+            <canvas id="mainChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="map">
+        <div id="popup" class="ol-popup">
+          <div class="ol-popup-header">
+            <span id="popup-title">Wilayah</span>
+            <a href="#" id="popup-closer" class="ol-popup-closer"
+              ><i class="fa-solid fa-xmark"></i
+            ></a>
+          </div>
+          <div class="ol-popup-content" id="popup-content"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="resources/qgis2web_expressions.js"></script>
+    <script src="resources/polyfills.js"></script>
+    <script src="./resources/functions.js"></script>
+    <script src="./resources/ol.js"></script>
+    <script src="./resources/ol3-layerswitcher.js"></script>
+    <script src="layers/LapakGIS_Batas_Kabupaten_2024_1.js"></script>
+    <script src="styles/LapakGIS_Batas_Kabupaten_2024_1_style.js"></script>
+    <script src="./layers/layers.js" type="text/javascript"></script>
+    <script src="./resources/qgis2web.js"></script>
+    <script src="./resources/Autolinker.min.js"></script>
+
+    <script>
+      // --- VARIABEL GLOBAL ---
+      var myChart = null;
+      var currentData = {};
+      var globalData = {};
+      var activeMode = "kendaraan";
+
+      function fmt(val) {
+        return val ? Math.round(val).toLocaleString("id-ID") : "0";
+      }
+
+      // 1. LOGIKA GANTI MODE PETA
+      function changeMapMode(mode) {
+        activeMode = mode;
+        updateChartFromSelection();
+
+        // Update Teks Legenda
+        var lTitle = document.getElementById("legend-title");
+        var lDesc = document.getElementById("legend-desc");
+        var c1 = document.getElementById("leg-color-1");
+        var c2 = document.getElementById("leg-color-2");
+        var c3 = document.getElementById("leg-color-3");
+        var t1 = document.getElementById("leg-label-1");
+        var t2 = document.getElementById("leg-label-2");
+        var t3 = document.getElementById("leg-label-3");
+
+        if (mode === "penduduk") {
+          lTitle.innerText = "Kepadatan Penduduk";
+          lDesc.innerText =
+            "Peta Ini Menampilkan kepadatan penduduk (jiwa/km²) dan Jumlah penduduk di Jawa Tengah.";
+          c1.style.backgroundColor = "#34C759";
+          c2.style.backgroundColor = "#FF9500";
+          c3.style.backgroundColor = "#FF3B30";
+          t1.innerText = "Rendah (< 1.000 jiwa/km²)";
+          t2.innerText = "Sedang (1.000 - 3.000)";
+          t3.innerText = "Tinggi (> 3.000 jiwa/km²)";
+        } else {
+          lTitle.innerText = "Informasi Sebaran Kendaraan";
+          lDesc.innerText =
+            "Peta Ini Menampilkan total volume kendaraan bermotor Di kabupaten/Kota Di Provinsi jawa tengah 2024. Data Kualifikasi kan mejadai 3 kategori: rendah kurang dari 200 unit, sedang kisaran 200-500 unit dan tinggi lebih dari 500 unit. ";
+
+          c1.style.backgroundColor = "#89CFF0";
+          c2.style.backgroundColor = "#007AFF";
+          c3.style.backgroundColor = "#00008B";
+          t1.innerText = "Rendah (< 200rb Unit)";
+          t2.innerText = "Sedang (200rb - 500rb)";
+          t3.innerText = "Tinggi (> 500rb Unit)";
+        }
+
+        // Refresh Layer Style
+        var layers = map.getLayers().getArray();
+        layers.forEach(function (layer) {
+          if (layer instanceof ol.layer.Vector) {
+            layer.setStyle(dynamicStyleFunction);
+          }
+        });
+      }
+
+      // 2. STYLE DINAMIS (FIX LABEL GANDA & WARNA)
+      var dynamicStyleFunction = function (feature, resolution) {
+        var p = feature.getProperties();
+        var defaultStroke = new ol.style.Stroke({
+          color: "rgba(255,255,255,0.6)",
+          width: 1,
+        });
+
+        // --- BAGIAN A: MENENTUKAN WARNA (FILL) ---
+        var color = "#cccccc";
+
+        if (activeMode === "penduduk") {
+          var val =
+            parseFloat(
+              p["jumlah penduduk 2024_Kepadatan Penduduk per km persegi"]
+            ) || 0;
+          color = "#34C759";
+          if (val > 1000 && val <= 3000) {
+            color = "#FF9500";
+          } else if (val > 3000) {
+            color = "#FF3B30";
+          }
+        } else {
+          var val = parseFloat(p["Jumlah Kendaraan_Jumlah"]) || 0;
+          color = "#89CFF0";
+          if (val > 200000 && val <= 500000) {
+            color = "#007AFF";
+          } else if (val > 500000) {
+            color = "#00008B";
+          }
+        }
+
+        // Style Dasar: Warna & Garis (Untuk Semua Poligon)
+        var styleBase = new ol.style.Style({
+          stroke: defaultStroke,
+          fill: new ol.style.Fill({ color: color }),
+        });
+
+        // --- BAGIAN B: MENENTUKAN LABEL (HANYA SATU) ---
+        // Logika: Cari polygon terbesar (daratan utama) untuk menempel label
+        var geometry = feature.getGeometry();
+        var labelGeometry = geometry;
+
+        if (geometry.getType() === "MultiPolygon") {
+          var polygons = geometry.getPolygons();
+          var largestArea = 0;
+          var largestPoly = null;
+
+          polygons.forEach(function (poly) {
+            var area = poly.getArea();
+            if (area > largestArea) {
+              largestArea = area;
+              largestPoly = poly;
+            }
+          });
+
+          if (largestPoly) {
+            labelGeometry = largestPoly;
+          }
+        }
+
+        var labelText = p["WADMKK"] || p["NAMOBJ"] || "";
+
+        // Style Teks (Hanya ditempel di geometry terbesar)
+        var styleText = new ol.style.Style({
+          geometry: labelGeometry,
+          text: new ol.style.Text({
+            text: labelText,
+            font: 'bold 11px "Open Sans", "Arial", sans-serif',
+            fill: new ol.style.Fill({ color: "#333" }),
+            stroke: new ol.style.Stroke({ color: "#fff", width: 3 }),
+            overflow: true, // Tetap tampilkan meski area sempit
+          }),
+        });
+
+        // Kembalikan Array Style: [WarnaIsian, TeksLabel]
+        return [styleBase, styleText];
+      };
+
+      // 3. INIT & DATA GLOBAL
+      function calculateGlobalData() {
+        if (!json_LapakGIS_Batas_Kabupaten_2024_1) return;
+        var features = json_LapakGIS_Batas_Kabupaten_2024_1.features;
+        var t_mobil = 0,
+          t_bus = 0,
+          t_truk = 0,
+          t_motor = 0,
+          t_penduduk = 0,
+          t_kendaraan = 0;
+
+        features.forEach(function (f) {
+          var p = f.properties;
+          t_mobil += parseFloat(p["Jumlah Kendaraan_Mobil Penumpang"]) || 0;
+          t_bus += parseFloat(p["Jumlah Kendaraan_Bus"]) || 0;
+          t_truk += parseFloat(p["Jumlah Kendaraan_Truk"]) || 0;
+          t_motor += parseFloat(p["Jumlah Kendaraan_Sepeda Motor"]) || 0;
+          t_kendaraan += parseFloat(p["Jumlah Kendaraan_Jumlah"]) || 0;
+          t_penduduk +=
+            parseFloat(p["jumlah penduduk 2024_Jumlah Penduduk"]) || 0;
+        });
+
+        globalData = {
+          name: "JAWA TENGAH",
+          subtitle: "Ringkasan Data Seluruh Provinsi",
+          mobil: t_mobil,
+          bus: t_bus,
+          truk: t_truk,
+          motor: t_motor,
+          totalKendaraan: t_kendaraan,
+          penduduk: t_penduduk,
+          kepadatan: 0,
+        };
+        currentData = globalData;
+        updateDashboard();
+
+        // Set default map ke Kendaraan saat loading
+        changeMapMode("kendaraan");
+      }
+
+      function updateDashboard() {
+        document.getElementById("d-title").innerText = currentData.name;
+        document.getElementById("d-subtitle").innerText = currentData.subtitle;
+        document.getElementById("stat-1").innerText = fmt(
+          currentData.totalKendaraan
+        );
+        document.getElementById("stat-2").innerText = fmt(currentData.penduduk);
+        updateChartFromSelection();
+      }
+
+      function updateChartFromSelection() {
+        var filterType = activeMode;
+        var ctx = document.getElementById("mainChart").getContext("2d");
+        if (myChart) myChart.destroy();
+
+        if (filterType === "kendaraan") {
+          var labels = ["Mobil", "Bus", "Truk", "Motor"];
+          var dataValues = [
+            currentData.mobil,
+            currentData.bus,
+            currentData.truk,
+            currentData.motor,
+          ];
+          var colors = ["#007AFF", "#FF9500", "#8E8E93", "#34C759"];
+
+          myChart = new Chart(ctx, {
+            type: "bar",
+            data: {
+              labels: labels,
+              datasets: [
+                {
+                  label: "Unit",
+                  data: dataValues,
+                  backgroundColor: colors,
+                  borderRadius: 4,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, ticks: { display: false } },
+                x: { grid: { display: false } },
+              },
+            },
+          });
+        } else {
+          myChart = new Chart(ctx, {
+            type: "doughnut",
+            data: {
+              labels: ["Populasi"],
+              datasets: [
+                {
+                  data: [currentData.penduduk],
+                  backgroundColor: ["#34C759"],
+                  borderWidth: 0,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: "70%",
+              plugins: {
+                title: { display: false },
+                legend: { display: false },
+              },
+            },
+          });
+        }
+      }
+
+      // --- FUNGSI POPUP (INTERAKTIVITAS) ---
+      var container = document.getElementById("popup");
+      var content = document.getElementById("popup-content");
+      var closer = document.getElementById("popup-closer");
+      var overlayPopup = new ol.Overlay({
+        element: container,
+        autoPan: true,
+        autoPanAnimation: { duration: 250 },
+      });
+      map.addOverlay(overlayPopup);
+
+      closer.onclick = function () {
+        overlayPopup.setPosition(undefined);
+        closer.blur();
+        return false;
+      };
+
+      map.on("singleclick", function (evt) {
+        var feature = map.forEachFeatureAtPixel(evt.pixel, function (feature) {
+          return feature;
+        });
+        if (feature) {
+          var p = feature.getProperties();
+          var regionName = p["WADMKK"] || p["NAMOBJ"] || "Wilayah";
+
+          currentData = {
+            name: regionName,
+            subtitle: "Data Kabupaten/Kota",
+            mobil: parseFloat(p["Jumlah Kendaraan_Mobil Penumpang"]) || 0,
+            bus: parseFloat(p["Jumlah Kendaraan_Bus"]) || 0,
+            truk: parseFloat(p["Jumlah Kendaraan_Truk"]) || 0,
+            motor: parseFloat(p["Jumlah Kendaraan_Sepeda Motor"]) || 0,
+            totalKendaraan: parseFloat(p["Jumlah Kendaraan_Jumlah"]) || 0,
+            penduduk:
+              parseFloat(p["jumlah penduduk 2024_Jumlah Penduduk"]) || 0,
+            kepadatan:
+              parseFloat(
+                p["jumlah penduduk 2024_Kepadatan Penduduk per km persegi"]
+              ) || 0,
+          };
+
+          updateDashboard();
+
+          var statusText = "";
+          var statusColor = "";
+
+          if (currentData.kepadatan > 3000) {
+            statusText = "Tinggi (Padat)";
+            statusColor = "#FF3B30";
+          } else if (currentData.kepadatan > 1000) {
+            statusText = "Sedang";
+            statusColor = "#FF9500";
+          } else {
+            statusText = "Rendah";
+            statusColor = "#34C759";
+          }
+
+          var popupHTML = "";
+
+          if (activeMode === "kendaraan") {
+            popupHTML = `
+                            <div style="padding: 10px;">
+                                <div style="font-size:12px; color:#8E8E93; margin-bottom:5px;">Statistik Transportasi</div>
+                                <table class="popup-table">
+                                    <tr><td class="label">Mobil</td><td class="value">${fmt(
+                                      currentData.mobil
+                                    )}</td></tr>
+                                    <tr><td class="label">Bus</td><td class="value">${fmt(
+                                      currentData.bus
+                                    )}</td></tr>
+                                    <tr><td class="label">Truk</td><td class="value">${fmt(
+                                      currentData.truk
+                                    )}</td></tr>
+                                    <tr><td class="label">Motor</td><td class="value">${fmt(
+                                      currentData.motor
+                                    )}</td></tr>
+                                    <tr style="background-color: #f0f8ff; border-top: 2px solid #007AFF;">
+                                        <td class="label" style="font-weight:bold; color:#007AFF;">TOTAL</td>
+                                        <td class="value" style="font-weight:bold; color:#007AFF;">${fmt(
+                                          currentData.totalKendaraan
+                                        )}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        `;
+          } else {
+            popupHTML = `
+                             <div style="padding: 10px;">
+                                <div style="font-size:12px; color:#8E8E93; margin-bottom:5px;">Statistik Demografi</div>
+                                <table class="popup-table">
+                                    <tr><td class="label">Penduduk</td><td class="value">${fmt(
+                                      currentData.penduduk
+                                    )} Jiwa</td></tr>
+                                    <tr><td class="label">Kepadatan</td><td class="value">${fmt(
+                                      currentData.kepadatan
+                                    )} /km²</td></tr>
+                                    <tr style="background-color: #f9fff0;">
+                                        <td class="label" style="color:${statusColor}; font-weight:bold;">Status</td>
+                                        <td class="value" style="color:${statusColor}; font-weight:bold;">${statusText}</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        `;
+          }
+
+          document.getElementById("popup-title").innerText = currentData.name;
+          content.innerHTML = popupHTML;
+          overlayPopup.setPosition(evt.coordinate);
+        } else {
+          overlayPopup.setPosition(undefined);
+        }
+      });
+
+      function resetView() {
+        currentData = globalData;
+        updateDashboard();
+        overlayPopup.setPosition(undefined);
+        map
+          .getView()
+          .animate({ zoom: 7, center: ol.proj.fromLonLat([110.165, -7.31]) });
+      }
+
+      setTimeout(calculateGlobalData, 1000);
+    </script>
+  </body>
+</html>
